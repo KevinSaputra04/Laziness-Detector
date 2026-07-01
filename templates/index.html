@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laziness Detector Dashboard</title>
+    <style>
+        body { background-color: #0b0f19; color: #00ffcc; font-family: 'Consolas', 'Segoe UI', monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .header-title { text-align: center; margin-bottom: 30px; }
+        h1 { margin: 0; text-transform: uppercase; letter-spacing: 3px; text-shadow: 0 0 10px rgba(0, 255, 204, 0.5); }
+        .subtitle { color: #8892b0; font-size: 14px; margin-top: 5px; }
+        
+        .dashboard-container { display: flex; gap: 20px; width: 100%; max-width: 1200px; justify-content: center; align-items: flex-start; }
+        .side-panel { width: 250px; background: rgba(0, 255, 204, 0.05); border: 1px solid rgba(0, 255, 204, 0.3); border-radius: 8px; padding: 15px; min-height: 400px; }
+        .side-panel h3 { margin-top: 0; border-bottom: 1px solid rgba(0,255,204,0.3); padding-bottom: 10px; font-size: 16px;}
+        
+        .center-panel { display: flex; flex-direction: column; align-items: center; }
+        .feed-container { position: relative; width: 640px; height: 480px; border: 2px solid #00ffcc; box-shadow: 0 0 20px rgba(0, 255, 204, 0.2); border-radius: 8px; background-color: #000; }
+        #video-stream, #draw-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #draw-canvas { cursor: crosshair; z-index: 10; }
+        
+        .settings-bar { margin-top: 15px; display: flex; gap: 15px; background: rgba(0,0,0,0.5); padding: 10px 20px; border-radius: 6px; border: 1px solid rgba(0,255,204,0.2); }
+        .input-group { display: flex; flex-direction: column; font-size: 12px;}
+        .input-group input { background: #0b0f19; color: #00ffcc; border: 1px solid #00ffcc; padding: 5px; border-radius: 4px; width: 80px; margin-top: 5px; text-align: center; cursor: ns-resize;}
+        
+        .controls { margin-top: 15px; display: flex; gap: 15px; }
+        button { background: transparent; color: #00ffcc; border: 1px solid #00ffcc; padding: 10px 15px; font-size: 13px; text-transform: uppercase; border-radius: 4px; cursor: pointer; transition: 0.3s; }
+        button:hover:not(:disabled) { background: rgba(0, 255, 204, 0.1); }
+        button.start-btn { background: rgba(0, 255, 204, 0.15); font-weight: bold; }
+        button:disabled { opacity: 0.3; cursor: not-allowed; border-color: #8892b0; color: #8892b0; }
+        
+        .log-list { list-style: none; padding: 0; margin: 0; font-size: 11px; color: #a8b2d1;}
+        .log-list li { margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;}
+
+        .info-section { width: 100%; max-width: 1170px; margin-top: 40px; background: rgba(0, 255, 204, 0.03); border: 1px solid rgba(0, 255, 204, 0.2); border-radius: 8px; padding: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; color: #8892b0; font-size: 13px; line-height: 1.6; }
+        .info-section h4 { color: #00ffcc; margin-top: 0; margin-bottom: 12px; border-bottom: 1px dashed rgba(0,255,204,0.3); padding-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+        .info-section ul, .info-section ol { padding-left: 20px; margin: 0; }
+        .info-section li { margin-bottom: 6px; }
+        .highlight { color: #fff; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="header-title">
+        <h1>COMMAND CENTER</h1>
+        <div class="subtitle">Laziness Detector & Productivity Enforcement | Politeknik Caltex Riau<br>Developed by Muhammad Kevin Saputra</div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="side-panel">
+            <h3>SESSION ANALYTICS</h3>
+            <div style="color: #8892b0; font-size: 13px; line-height: 1.8;">
+                • Model: YOLOv8 Nano<br>
+                • Hardware: RTX 4050<br>
+                <div id="stat-violations">• Pelanggaran: <span style="color:#00ffcc">0</span></div>
+                <div id="stat-state">• State: <span style="color:#00ffcc">Menunggu Setup</span></div>
+            </div>
+        </div>
+
+        <div class="center-panel">
+            <div class="feed-container">
+                <img src="/video_feed" id="video-stream">
+                <canvas id="draw-canvas" width="640" height="480"></canvas>
+            </div>
+            <div class="settings-bar">
+                <div class="input-group">
+                    <label>Delay Deteksi (d)</label>
+                    <input type="number" id="start_delay" value="3.0" step="0.5" min="0">
+                </div>
+                <div class="input-group">
+                    <label>Alarm Delay (d)</label>
+                    <input type="number" id="alarm_delay" value="5.0" step="0.5" min="1">
+                </div>
+            </div>
+            <div class="controls">
+                <button id="btn-clear" onclick="clearCanvas()">Hapus Safezone</button>
+                <button id="btn-toggle" class="start-btn" onclick="toggleMonitoring()">Simpan & Mulai</button>
+                <button onclick="resetSystem()" style="border-color: #ff3366; color: #ff3366;">Reset Sistem</button>
+            </div>
+        </div>
+
+        <div class="side-panel">
+            <h3>LIVE TELEMETRY</h3>
+            <ul class="log-list" id="telemetry-log">
+            </ul>
+        </div>
+    </div>
+
+    <div class="info-section">
+        <div>
+            <h4>Cara Setup Sistem</h4>
+            <ol>
+                <li>Pastikan area yang akan dijadikan safezone terlihat jelas di kamera.</li>
+                <li>Atur waktu delay sesuai kebutuhan.</li>
+                <li>Gunakan mouse untuk mengklik batas-batas area di layar (minimal 3 titik).</li>
+                <li>Titik-titik tersebut akan membentuk <span class="highlight">Safezone</span> (area meletakkan HP).</li>
+                <li>Tekan tombol <span class="highlight">Enter</span> di keyboard atau klik "Simpan & Mulai".</li>
+                <li>Letakkan ponsel Anda di dalam kotak hijau tersebut sebelum waktu persiapan habis.</li>
+            </ol>
+        </div>
+        <div>
+            <h4>Fungsi Tombol & Shortcut</h4>
+            <ul>
+                <li><span class="highlight">Hapus Safezone:</span> Menghapus seluruh titik yang sedang digambar di layar sebelum disimpan. (Tidak aktif saat sistem berjalan).</li>
+                <li><span class="highlight">Simpan & Mulai / Stop:</span> Mengunci koordinat zona dan mengaktifkan deteksi. Saat sistem berjalan, tombol ini berubah menjadi "Stop" untuk menjeda pemantauan <span class="highlight">(Safezone dan riwayat pelanggaran Anda tidak akan dihapus)</span>.</li>
+                <li><span class="highlight">Reset Sistem:</span> Mematikan alarm, menghapus safezone secara permanen, dan mereset catatan pelanggaran kembali ke 0.</li>
+                <li><span class="highlight">[Esc] (Keyboard):</span> Membatalkan 1 titik koordinat terakhir yang baru diklik (Undo).</li>
+                <li><span class="highlight">[Enter] (Keyboard):</span> Jalan pintas untuk mengeksekusi tombol Simpan & Mulai / Stop.</li>
+                <li><span class="highlight">Mouse Wheel:</span> Arahkan kursor ke kotak Delay dan scroll untuk menambah/mengurangi detik.</li>
+            </ul>
+        </div>
+        <div>
+            <h4>Glosarium Istilah</h4>
+            <ul>
+                <li><span class="highlight">Delay Deteksi:</span> Jeda waktu sesaat setelah pemantauan dimulai, memberikan Anda waktu luang untuk meletakkan HP ke dalam zona.</li>
+                <li><span class="highlight">Alarm Delay:</span> Batas toleransi waktu saat HP terdeteksi keluar zona atau sedang dimainkan. Jika pelanggaran melewati angka ini, alarm akan berbunyi.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('draw-canvas');
+        const ctx = canvas.getContext('2d');
+        let points = [];
+        let isMonitoring = false;
+        let lastMousePos = null;
+
+        function getMousePos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+        }
+
+        canvas.addEventListener('mousedown', function(evt) {
+            if (isMonitoring) return;
+            points.push(getMousePos(evt));
+            redraw();
+        });
+
+        canvas.addEventListener('mousemove', function(evt) {
+            if (isMonitoring || points.length === 0) return;
+            lastMousePos = getMousePos(evt);
+            redraw(lastMousePos); 
+        });
+
+        document.addEventListener('keydown', function(evt) {
+            if (evt.target.tagName.toLowerCase() === 'input') return;
+
+            if (evt.key === 'Escape' || evt.key === 'Esc') {
+                if (isMonitoring) return;
+                if (points.length > 0) {
+                    points.pop();
+                    redraw(lastMousePos); 
+                }
+            } else if (evt.key === 'Enter') {
+                evt.preventDefault(); 
+                toggleMonitoring(); 
+            }
+        });
+
+        const numberInputs = document.querySelectorAll('input[type="number"]');
+        numberInputs.forEach(input => {
+            input.addEventListener('wheel', function(evt) {
+                evt.preventDefault(); 
+                let val = parseFloat(this.value) || 0;
+                let step = parseFloat(this.step) || 1;
+                let min = parseFloat(this.min) || 0;
+
+                if (evt.deltaY < 0) {
+                    this.value = (val + step).toFixed(1);
+                } else {
+                    let newVal = val - step;
+                    this.value = (newVal >= min ? newVal : min).toFixed(1);
+                }
+            });
+        });
+
+        function redraw(currentPos = null) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#00ffcc';
+            points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2); ctx.fill(); });
+
+            if (points.length > 0) {
+                ctx.strokeStyle = '#00ffcc'; ctx.lineWidth = 2; ctx.beginPath();
+                ctx.moveTo(points[0].x, points[0].y);
+                for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+                if (currentPos && !isMonitoring) ctx.lineTo(currentPos.x, currentPos.y);
+                ctx.stroke();
+            }
+        }
+
+        function clearCanvas() { points = []; redraw(); }
+
+        function toggleMonitoring() {
+            if (isMonitoring) {
+                stopMonitoring(); 
+            } else {
+                startMonitoring(); 
+            }
+        }
+
+        function startMonitoring() {
+            if (points.length < 3) { alert('Gagal: Buat minimal 3 titik untuk menyimpan zona!'); return; }
+            const alarmDelay = document.getElementById('alarm_delay').value;
+            const startDelay = document.getElementById('start_delay').value;
+
+            fetch('/set_roi', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ points: points, alarm_delay: alarmDelay, start_delay: startDelay })
+            }).then(res => res.json()).then(data => {
+                if (data.status === 'success') {
+                    isMonitoring = true;
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    canvas.style.pointerEvents = 'none';
+
+                    const btnToggle = document.getElementById('btn-toggle');
+                    btnToggle.textContent = "Stop";
+                    btnToggle.style.borderColor = "#ff3366";
+                    btnToggle.style.color = "#ff3366";
+                    
+                    const btnClear = document.getElementById('btn-clear');
+                    btnClear.disabled = true; 
+                }
+            });
+        }
+
+        // Endpoint pemanggilan diubah ke /stop_system
+        function stopMonitoring() {
+            fetch('/stop_system', { method: 'POST' }).then(res => res.json()).then(data => {
+                if (data.status === 'success') {
+                    isMonitoring = false;
+                    canvas.style.pointerEvents = 'auto'; // Mengaktifkan interaksi mouse kembali
+                    
+                    // Menggambar ulang poligon hijau dari memori browser
+                    redraw(); 
+                    
+                    // Memuat ulang stream kamera untuk menghilangkan filter hijau/merah dari Python
+                    document.getElementById('video-stream').src = "/video_feed?" + new Date().getTime();
+
+                    const btnToggle = document.getElementById('btn-toggle');
+                    btnToggle.textContent = "Simpan & Mulai";
+                    btnToggle.style.borderColor = "#00ffcc";
+                    btnToggle.style.color = "#00ffcc";
+                    
+                    const btnClear = document.getElementById('btn-clear');
+                    btnClear.disabled = false; 
+                }
+            });
+        }
+
+        // Endpoint pemanggilan tetap di /reset_system untuk Hard Reset
+        function resetSystem() {
+            fetch('/reset_system', { method: 'POST' }).then(res => res.json()).then(data => {
+                isMonitoring = false;
+                canvas.style.pointerEvents = 'auto';
+                clearCanvas(); // Menghapus tuntas poligon hijau dari memori browser
+                document.getElementById('video-stream').src = "/video_feed?" + new Date().getTime();
+
+                const btnToggle = document.getElementById('btn-toggle');
+                btnToggle.textContent = "Simpan & Mulai";
+                btnToggle.style.borderColor = "#00ffcc";
+                btnToggle.style.color = "#00ffcc";
+                
+                const btnClear = document.getElementById('btn-clear');
+                btnClear.disabled = false; 
+            });
+        }
+
+        setInterval(() => {
+            fetch('/get_stats')
+            .then(res => res.json())
+            .then(data => {
+                const vColor = data.alarm_count > 0 ? '#ff3366' : '#00ffcc';
+                document.getElementById('stat-violations').innerHTML = `• Pelanggaran: <span style="color:${vColor}; font-weight:bold">${data.alarm_count}</span>`;
+                
+                let stateColor = '#00ffcc';
+                if(data.status.includes('DISTRAKSI') || data.status.includes('Di Luar')) stateColor = '#ff3366';
+                if(data.status.includes('Main HP') || data.status.includes('PERSIAPAN')) stateColor = '#ff9900';
+                if(data.status.includes('Standby')) stateColor = '#8892b0';
+                document.getElementById('stat-state').innerHTML = `• State: <span style="color:${stateColor}">${data.status}</span>`;
+
+                const logList = document.getElementById('telemetry-log');
+                logList.innerHTML = '';
+                data.logs.forEach(log => {
+                    let li = document.createElement('li');
+                    li.textContent = log;
+                    if(log.includes('[! ALARM !]')) {
+                        li.style.color = '#ff3366';
+                        li.style.fontWeight = 'bold';
+                    } else if(log.includes('[SYS]')) {
+                        li.style.color = '#00ffcc';
+                    }
+                    logList.appendChild(li);
+                });
+            })
+            .catch(err => console.log("Gagal mengambil data stat:", err));
+        }, 1000);
+    </script>
+</body>
+</html>

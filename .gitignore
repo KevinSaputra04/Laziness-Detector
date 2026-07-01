@@ -1,0 +1,19 @@
+# Environments
+venv/
+env/
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# PyInstaller & Build artifacts
+build/
+dist/
+*.spec
+
+# OS generated files
+.DS_Store
+Thumbs.db
